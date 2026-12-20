@@ -253,7 +253,7 @@ function load(): Saved {
     const v = JSON.parse(fs.readFileSync(FILE, 'utf8')) as Saved;
     const clients = v.clients && typeof v.clients === 'object' ? v.clients : undefined;
     const asks = v.asks && typeof v.asks === 'object' ? v.asks : undefined;
-    saved = { accounts: v.accounts ?? {}, grants: Array.isArray(v.grants) ? v.grants : [], ...(clients ? { clients } : {}), ...(asks ? { asks } : {}) };
+    saved = { accounts: v.accounts ?? {}, grants: Array.isArray(v.grants) ? v.grants.filter((g) => !!g && typeof g === 'object') : [], ...(clients ? { clients } : {}), ...(asks ? { asks } : {}) };
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(FILE, e);
     saved = { accounts: {}, grants: [] };

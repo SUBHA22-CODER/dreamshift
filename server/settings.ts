@@ -204,11 +204,12 @@ export function getSettings(person: string | null = currentPerson()): Settings {
   const file = fileOf(person);
   let saved: Partial<Settings> = {};
   try {
-    saved = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Settings>;
+    const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) saved = parsed as Partial<Settings>;
   } catch {
     // first start
   }
-  const name = (person && getPerson(person)?.name) || saved.name?.trim() || guessName();
+  const name = (person && getPerson(person)?.name) || (typeof saved.name === 'string' ? saved.name.trim() : '') || guessName();
   // The welcome tour's "How will you use Dreamshift?" is the Developer switch. Its step saves the switch here too
   // (routes/setup.ts); a person whose answer is only in onboarding.json (an older server, a move from the computer)
   // gets it from there, and the next save keeps it in this file.
