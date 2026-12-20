@@ -67,3 +67,34 @@ test('a next step without a description still makes the done card; its line come
   const done = store.getEvents(t.id).findLast((e) => e.kind === 'done') as { nextSteps?: { description?: string }[] } | undefined;
   assert.equal(done?.nextSteps?.[0]?.description, 'NEXT-STEP-5521');
 });
+
+test('the line under a button follows the field its click sends: prompt for "new", reply for "here" and "remind" (#5903)', async () => {
+  const { stepDescription } = await import('./tools.ts');
+  assert.equal(stepDescription({ label: 'More', kind: 'new', reply: 'Ask about the schedule.', prompt: 'Prepare a report. Then review the table.' }), 'Prepare a report.');
+  assert.equal(stepDescription({ label: 'Continue', kind: 'here', prompt: 'Prepare a report.' }), undefined);
+  assert.equal(stepDescription({ label: 'Check', kind: 'remind', reply: 'Check the ticket again.', prompt: 'Not what wakes the agent.' }), 'Check the ticket again.');
+  assert.equal(stepDescription({ label: 'Check', kind: 'remind', prompt: 'Nothing to wake the agent with.' }), undefined);
+  assert.equal(stepDescription({ label: 'More', kind: 'new', description: 'My own line.', reply: 'r', prompt: 'p' }), 'My own line.');
+  assert.equal(stepDescription({ label: 'Same', kind: 'new', prompt: 'Same' }), undefined);
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
+  store.updateTask(t.id, { lastMode: 'wait', status: 'input', pending: 'done' });
+  type Step = { kind?: string; description?: string; reply?: string; prompt?: string };
+  const outcome = { ask: null, done: null as null | { nextSteps?: Step[] } };
+  const report = dreamshiftTools(t.id, () => outcome as never).find((x) => x.name === 'report_done')!;
+  const r = await report.handler({
+    summary: 'Done',
+    next_steps: [
+      { label: 'More', kind: 'new', reply: 'Ask about the schedule.', prompt: 'Prepare a report. Then review the table.' },
+      { label: 'Continue', kind: 'here', prompt: 'Prepare a report.' },
+      { label: 'Check Monday', kind: 'remind', at: '+2h', reply: 'Check the ticket again.' },
+    ],
+  });
+  assert.notEqual(r.isError, true, JSON.stringify(r));
+  const done = store.getEvents(t.id).findLast((e) => e.kind === 'done') as { nextSteps?: Step[] } | undefined;
+  assert.deepEqual(done?.nextSteps?.map((s) => [s.kind, s.description]), [
+    ['new', 'Prepare a report.'],
+    ['here', undefined],
+    ['remind', 'Check the ticket again.'],
+  ]);
+  assert.equal(done?.nextSteps?.[0]?.prompt, 'Prepare a report. Then review the table.', 'what the click sends stays the full prompt');
+});
