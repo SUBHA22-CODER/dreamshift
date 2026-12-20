@@ -206,7 +206,13 @@ export async function handleIncomingWebhook(
       });
     });
 
-    if (result.status < 400) recordWebhookUse(rec.id);
+    if (result.status < 400) {
+      try {
+        recordWebhookUse(rec.id);
+      } catch (e) {
+        console.error(`[webhooks] could not record the use of ${rec.id}:`, e instanceof Error ? e.message : e);
+      }
+    }
     json(res, result.status, result.body);
   }, Date.now(), ev?.delivery);
 }
